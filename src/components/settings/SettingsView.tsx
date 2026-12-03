@@ -1,0 +1,139 @@
+"use client";
+
+import { useActionState, useState, useTransition } from "react";
+import { changePasswordAction, logoutAction, logoutOthersAction } from "@/app/actions/session";
+import { importAction, type ImportState } from "@/app/actions/backup";
+import { timeAgo } from "@/components/clipboard/clientUtils";
+
+type SessionInfo = { id: string; device: string; remember: boolean; lastSeen: string; current: boolean };
+type Result = { ok: true; message?: string } | { ok: false; error: string } | null;
+
+export function SettingsView({ sessions }: { sessions: SessionInfo[] }) {
+  const [pwState, pwAction, pwPending] = useActionState<Result, FormData>(changePasswordAction, null);
+  const [importState, importFormAction, importPending] = useActionState<ImportState, FormData>(importAction, null);
+  const [othersMsg, setOthersMsg] = useState<string | null>(null);
+  const [busy, startTransition] = useTransition();
+  const [mode, setMode] = useState<"merge" | "replace">("merge");
+
+  return (
+    <div className="stack">
+      <section className="card stack">
+        <h2>Change password</h2>
+        <form
+          action={pwAction}
+          className="stack"
+          key={pwState?.ok ? "done" : "form"} // clears the fields after success
+        >
+          <label className="field">
+            <span>Current password</span>
+            <input type="password" name="current" autoComplete="current-password" required />
+          </label>
+          <label className="field">
+            <span>New password</span>
+            <input type="password" name="next" autoComplete="new-password" minLength={6} required />
+          </label>
+          <label className="field">
+            <span>Confirm new password</span>
+            <input type="password" name="confirm" autoComplete="new-password" minLength={6} required />
+          </label>
+          {pwState && !pwState.ok && <p className="error">{pwState.error}</p>}
+          {pwState?.ok && <p className="success">{pwState.message}</p>}
+          <div>
+            <button className="btn primary" type="submit" disabled={pwPending}>
+              {pwPending ? "Saving…" : "Change password"}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section className="card stack">
+        <h2>Signed-in devices</h2>
+        <ul className="session-list">
+          {sessions.map((s) => (
+            <li key={s.id} className="row between">
+              <span>
+                {s.device} {s.current && <strong>(this device)</strong>}
+              </span>
+              <span className="muted small" suppressHydrationWarning>
+                {s.remember ? "Remembered" : "One-time"} · active {timeAgo(s.lastSeen)}
+              </span>
+            </li>
+          ))}
+        </ul>
+        {othersMsg && <p className="success">{othersMsg}</p>}
+        <div className="row wrap">
+          <button
+            type="button"
+            className="btn"
+            disabled={busy || sessions.length <= 1}
+            onClick={() =>
+              startTransition(async () => {
+                const res = await logoutOthersAction();
+                if (res.ok) setOthersMsg(res.message ?? "Done.");
+              })
+            }
+          >
+            Sign out all other devices
+          </button>
+          <button type="button" className="btn danger" onClick={() => startTransition(() => logoutAction())}>
+            Sign out
+          </button>
+        </div>
+      </section>
+
+      <section className="card stack">
+        <h2>Backup</h2>
+        <p className="muted">
+          Download everything (bookmarks, folders, tags and clips) as a JSON file. Images are saved as links to
+          their stored copies, not the image files themselves.
+        </p>
+        <div>
+          <a className="btn" href="/api/export" download>
+            Export backup
+          </a>
+        </div>
+
+        <h3>Import backup</h3>
+        <form
+          action={importFormAction}
+          onSubmit={(e) => {
+            if (mode === "replace" && !confirm("Replace will DELETE all current bookmarks and clips first. Continue?")) {
+              e.preventDefault();
+            }
+          }}
+          className="stack"
+        >
+          <input type="file" name="file" accept="application/json,.json" required />
+          <label className="check">
+            <input type="radio" name="mode" value="merge" checked={mode === "merge"} onChange={() => setMode("merge")} />
+            <span>Merge: add anything that's missing (existing links are skipped)</span>
+          </label>
+          <label className="check">
+            <input
+              type="radio"
+              name="mode"
+              value="replace"
+              checked={mode === "replace"}
+              onChange={() => setMode("replace")}
+            />
+            <span>Replace: wipe current data, then import</span>
+          </label>
+          {importState && !importState.ok && <p className="error">{importState.error}</p>}
+          {importState?.ok && (
+            <p className="success">
+              Imported {importState.summary.bookmarks} bookmarks, {importState.summary.folders} new folders and{" "}
+              {importState.summary.clips} clips.
+              {(importState.summary.skippedBookmarks > 0 || importState.summary.skippedClips > 0) &&
+                ` Skipped ${importState.summary.skippedBookmarks} bookmarks (duplicates/invalid) and ${importState.summary.skippedClips} clips (duplicates or clipboard full).`}
+            </p>
+          )}
+          <div>
+            <button className="btn primary" type="submit" disabled={importPending}>
+              {importPending ? "Importing…" : "Import"}
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  );
+}
