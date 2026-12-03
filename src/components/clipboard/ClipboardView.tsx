@@ -2,6 +2,16 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { addTextClip, deleteClip, setClipPinned } from "@/app/actions/clips";
+import {
+  CheckIcon,
+  CopyIcon,
+  DownloadIcon,
+  ExternalLinkIcon,
+  ImageIcon,
+  PinIcon,
+  SakuraFlower,
+  TrashIcon,
+} from "@/components/Icons";
 import { CLIP_LIMIT } from "@/lib/utils";
 import {
   copyImageToClipboard,
@@ -34,6 +44,7 @@ export function ClipboardView({ clips }: { clips: ClipDTO[] }) {
 
   const count = clips.length;
   const full = count >= CLIP_LIMIT;
+  const nearFull = !full && count >= Math.floor(CLIP_LIMIT * 0.85);
   const pinned = clips.filter((c) => c.pinned);
   const others = clips.filter((c) => !c.pinned);
 
@@ -80,7 +91,7 @@ export function ClipboardView({ clips }: { clips: ClipDTO[] }) {
   }, [full]);
 
   return (
-    <div className="stack">
+    <div className="stack narrow fade-up">
       <section
         className={`card composer ${dragOver ? "drop-over" : ""}`}
         onDragOver={(e) => {
@@ -102,11 +113,18 @@ export function ClipboardView({ clips }: { clips: ClipDTO[] }) {
         }}
       >
         <div className="row between">
-          <h2>Clipboard</h2>
-          <span className={`counter ${full ? "full" : ""}`} title="Clips stored">
+          <div className="row">
+            <SakuraFlower size={18} className="sakura-accent" />
+            <h2>Clipboard</h2>
+          </div>
+          <span
+            className={`counter-pill ${full ? "full" : nearFull ? "near" : ""}`}
+            title="Clips stored"
+          >
             {count} / {CLIP_LIMIT}
           </span>
         </div>
+
         <textarea
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -116,14 +134,20 @@ export function ClipboardView({ clips }: { clips: ClipDTO[] }) {
               submitText();
             }
           }}
-          placeholder={full ? "Clipboard is full. Delete a clip to add a new one." : "Type or paste text, a link, or an image…"}
+          placeholder={
+            full
+              ? "Clipboard is full. Delete a clip to add a new one."
+              : "Type or paste text, a link, or press Ctrl+V / drop an image…"
+          }
           rows={3}
           disabled={full}
         />
+
         <div className="row between wrap">
           <div className="row">
-            <button type="button" className="btn" onClick={() => fileRef.current?.click()} disabled={full}>
-              Add image
+            <button type="button" className="btn soft" onClick={() => fileRef.current?.click()} disabled={full}>
+              <ImageIcon size={16} />
+              <span>Add image</span>
             </button>
             <input
               ref={fileRef}
@@ -137,25 +161,39 @@ export function ClipboardView({ clips }: { clips: ClipDTO[] }) {
                 void addImages(files);
               }}
             />
-            {uploading > 0 && <span className="muted small">Uploading {uploading}…</span>}
+            {uploading > 0 && <span className="muted small uploading-pulse">Uploading {uploading}…</span>}
           </div>
-          <button type="button" className="btn primary" onClick={submitText} disabled={full || pending || !text.trim()}>
+          <button
+            type="button"
+            className="btn primary"
+            onClick={submitText}
+            disabled={full || pending || !text.trim()}
+          >
             {pending ? "Saving…" : "Save clip"}
           </button>
         </div>
-        {full && <p className="warn">Clipboard is full. Delete a clip to add a new one.</p>}
+
+        {full && <p className="warn banner">Clipboard is full. Delete a clip to add a new one.</p>}
         {error && (
-          <p className="error" role="alert">
+          <p className="error banner" role="alert">
             {error}
           </p>
         )}
       </section>
 
-      {clips.length === 0 && <p className="muted center">No clips yet. Anything you save here shows up on all your devices.</p>}
+      {clips.length === 0 && (
+        <div className="empty-state">
+          <SakuraFlower size={28} className="sakura-accent" />
+          <p className="muted">No clips yet. Anything you save here shows up on all your devices.</p>
+        </div>
+      )}
 
       {pinned.length > 0 && (
         <section className="stack">
-          <h3 className="section-title">Pinned</h3>
+          <h3 className="section-title">
+            <SakuraFlower size={13} className="sakura-accent" />
+            <span>Pinned</span>
+          </h3>
           {pinned.map((c) => (
             <ClipCard key={c.id} clip={c} />
           ))}
@@ -174,23 +212,28 @@ export function ClipboardView({ clips }: { clips: ClipDTO[] }) {
 }
 
 function ClipCard({ clip }: { clip: ClipDTO }) {
+  const [copied, setCopied] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [busy, startTransition] = useTransition();
   const isLong = (clip.content?.length ?? 0) > 400 || (clip.content?.split("\n").length ?? 0) > 6;
 
-  function flash(msg: string) {
+  function flash(msg: string, isCopied = false) {
     setStatus(msg);
-    setTimeout(() => setStatus(null), 1800);
+    setCopied(isCopied);
+    setTimeout(() => {
+      setStatus(null);
+      setCopied(false);
+    }, 1800);
   }
 
   async function onCopy() {
     try {
       if (clip.type === "image" && clip.blobUrl) await copyImageToClipboard(clip.blobUrl);
       else await copyText(clip.content ?? "");
-      flash("Copied!");
+      flash("Copied", true);
     } catch (e) {
-      flash(clip.type === "image" ? "Can't copy here; use Download" : (e as Error).message);
+      flash(clip.type === "image" ? "Can't copy here; use Download" : (e as Error).message, false);
     }
   }
 
@@ -204,7 +247,8 @@ function ClipCard({ clip }: { clip: ClipDTO }) {
           </a>
         ) : clip.type === "link" ? (
           <a href={clip.content ?? "#"} target="_blank" rel="noopener noreferrer" className="clip-link">
-            {clip.content}
+            <span>{clip.content}</span>
+            <ExternalLinkIcon size={14} className="inline-icon" />
           </a>
         ) : (
           <pre className={`clip-text ${isLong && !expanded ? "clamped" : ""}`}>{clip.content}</pre>
@@ -215,40 +259,48 @@ function ClipCard({ clip }: { clip: ClipDTO }) {
           </button>
         )}
       </div>
+
       <div className="clip-meta row between wrap">
-        <span className="muted small" suppressHydrationWarning>
-          {clip.pinned && "📌 "}
-          {timeAgo(clip.createdAt)}
-          {clip.type === "image" && clip.sizeBytes != null && ` · ${formatBytes(clip.sizeBytes)}`}
+        <span className="muted small row" suppressHydrationWarning>
+          {clip.pinned && <PinIcon size={13} filled className="sakura-accent" />}
+          <span>
+            {timeAgo(clip.createdAt)}
+            {clip.type === "image" && clip.sizeBytes != null && ` · ${formatBytes(clip.sizeBytes)}`}
+          </span>
         </span>
-        <div className="row">
-          {status && <span className="small status">{status}</span>}
-          <button type="button" className="btn small" onClick={onCopy}>
-            Copy
+        <div className="row wrap">
+          {status && !copied && <span className="small warn">{status}</span>}
+          <button type="button" className={`btn small ${copied ? "copied" : "soft"}`} onClick={onCopy}>
+            {copied ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
+            <span>{copied ? "Copied" : "Copy"}</span>
           </button>
           {clip.type === "image" && clip.blobUrl && (
             <a className="btn small" href={downloadUrl(clip.blobUrl)}>
-              Download
+              <DownloadIcon size={14} />
+              <span>Download</span>
             </a>
           )}
           <button
             type="button"
-            className="btn small"
+            className={`btn small ${clip.pinned ? "pin-active" : ""}`}
             disabled={busy}
             onClick={() => startTransition(async () => void (await setClipPinned(clip.id, !clip.pinned)))}
           >
-            {clip.pinned ? "Unpin" : "Pin"}
+            <PinIcon size={14} filled={clip.pinned} />
+            <span>{clip.pinned ? "Unpin" : "Pin"}</span>
           </button>
           <button
             type="button"
-            className="btn small danger"
+            className="btn small danger ghost-btn"
             disabled={busy}
+            aria-label="Delete clip"
+            title="Delete"
             onClick={() => {
               if (!confirm("Delete this clip?")) return;
               startTransition(async () => void (await deleteClip(clip.id)));
             }}
           >
-            Delete
+            <TrashIcon size={14} />
           </button>
         </div>
       </div>

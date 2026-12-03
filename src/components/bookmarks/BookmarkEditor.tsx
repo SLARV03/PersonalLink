@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { deleteBookmark, saveBookmark } from "@/app/actions/bookmarks";
+import { SakuraFlower, TrashIcon } from "@/components/Icons";
 import { TagInput } from "./TagInput";
 import type { BookmarkDTO, FolderDTO } from "./BookmarksView";
 
@@ -53,7 +54,10 @@ export function BookmarkEditor({
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <form className="card modal" onSubmit={submit}>
-        <h2>{bookmark ? "Edit bookmark" : "New bookmark"}</h2>
+        <div className="row">
+          <SakuraFlower size={18} className="sakura-accent" />
+          <h2>{bookmark ? "Edit bookmark" : "New bookmark"}</h2>
+        </div>
         <label className="field">
           <span>Link</span>
           <input
@@ -89,15 +93,16 @@ export function BookmarkEditor({
           <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} placeholder="Optional" />
         </label>
         {error && (
-          <p className="error" role="alert">
+          <p className="error banner" role="alert">
             {error}
           </p>
         )}
         <div className="row between">
           <div>
             {bookmark && (
-              <button type="button" className="btn danger" onClick={remove} disabled={pending}>
-                Delete
+              <button type="button" className="btn danger ghost-btn" onClick={remove} disabled={pending}>
+                <TrashIcon size={15} />
+                <span>Delete</span>
               </button>
             )}
           </div>

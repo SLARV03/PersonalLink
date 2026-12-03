@@ -4,6 +4,7 @@ import { useActionState, useState, useTransition } from "react";
 import { changePasswordAction, logoutAction, logoutOthersAction } from "@/app/actions/session";
 import { importAction, type ImportState } from "@/app/actions/backup";
 import { timeAgo } from "@/components/clipboard/clientUtils";
+import { DownloadIcon, LockIcon, LogOutIcon, SakuraFlower, UploadIcon } from "@/components/Icons";
 
 type SessionInfo = { id: string; device: string; remember: boolean; lastSeen: string; current: boolean };
 type Result = { ok: true; message?: string } | { ok: false; error: string } | null;
@@ -16,9 +17,12 @@ export function SettingsView({ sessions }: { sessions: SessionInfo[] }) {
   const [mode, setMode] = useState<"merge" | "replace">("merge");
 
   return (
-    <div className="stack">
+    <div className="stack narrow fade-up">
       <section className="card stack">
-        <h2>Change password</h2>
+        <div className="row">
+          <LockIcon size={18} className="sakura-accent" />
+          <h2>Change password</h2>
+        </div>
         <form
           action={pwAction}
           className="stack"
@@ -36,8 +40,8 @@ export function SettingsView({ sessions }: { sessions: SessionInfo[] }) {
             <span>Confirm new password</span>
             <input type="password" name="confirm" autoComplete="new-password" minLength={6} required />
           </label>
-          {pwState && !pwState.ok && <p className="error">{pwState.error}</p>}
-          {pwState?.ok && <p className="success">{pwState.message}</p>}
+          {pwState && !pwState.ok && <p className="error banner">{pwState.error}</p>}
+          {pwState?.ok && <p className="success banner">{pwState.message}</p>}
           <div>
             <button className="btn primary" type="submit" disabled={pwPending}>
               {pwPending ? "Saving…" : "Change password"}
@@ -47,12 +51,18 @@ export function SettingsView({ sessions }: { sessions: SessionInfo[] }) {
       </section>
 
       <section className="card stack">
-        <h2>Signed-in devices</h2>
+        <div className="row">
+          <SakuraFlower size={18} className="sakura-accent" />
+          <h2>Signed-in devices</h2>
+        </div>
         <ul className="session-list">
           {sessions.map((s) => (
             <li key={s.id} className="row between">
-              <span>
-                {s.device} {s.current && <strong>(this device)</strong>}
+              <span className="row">
+                <span className={`dot ${s.current ? "active" : ""}`} aria-hidden="true" />
+                <span>
+                  {s.device} {s.current && <strong className="this-device">This device</strong>}
+                </span>
               </span>
               <span className="muted small" suppressHydrationWarning>
                 {s.remember ? "Remembered" : "One-time"} · active {timeAgo(s.lastSeen)}
@@ -60,11 +70,11 @@ export function SettingsView({ sessions }: { sessions: SessionInfo[] }) {
             </li>
           ))}
         </ul>
-        {othersMsg && <p className="success">{othersMsg}</p>}
+        {othersMsg && <p className="success banner">{othersMsg}</p>}
         <div className="row wrap">
           <button
             type="button"
-            className="btn"
+            className="btn soft"
             disabled={busy || sessions.length <= 1}
             onClick={() =>
               startTransition(async () => {
@@ -76,22 +86,29 @@ export function SettingsView({ sessions }: { sessions: SessionInfo[] }) {
             Sign out all other devices
           </button>
           <button type="button" className="btn danger" onClick={() => startTransition(() => logoutAction())}>
-            Sign out
+            <LogOutIcon size={15} />
+            <span>Sign out</span>
           </button>
         </div>
       </section>
 
       <section className="card stack">
-        <h2>Backup</h2>
-        <p className="muted">
+        <div className="row">
+          <DownloadIcon size={18} className="sakura-accent" />
+          <h2>Backup</h2>
+        </div>
+        <p className="muted small">
           Download everything (bookmarks, folders, tags and clips) as a JSON file. Images are saved as links to
           their stored copies, not the image files themselves.
         </p>
         <div>
-          <a className="btn" href="/api/export" download>
-            Export backup
+          <a className="btn soft" href="/api/export" download>
+            <DownloadIcon size={15} />
+            <span>Export backup</span>
           </a>
         </div>
+
+        <hr className="divider" />
 
         <h3>Import backup</h3>
         <form
@@ -104,11 +121,14 @@ export function SettingsView({ sessions }: { sessions: SessionInfo[] }) {
           className="stack"
         >
           <input type="file" name="file" accept="application/json,.json" required />
-          <label className="check">
+          <label className={`radio-card ${mode === "merge" ? "selected" : ""}`}>
             <input type="radio" name="mode" value="merge" checked={mode === "merge"} onChange={() => setMode("merge")} />
-            <span>Merge: add anything that's missing (existing links are skipped)</span>
+            <span>
+              <strong>Merge</strong>
+              <small className="muted">Add anything missing; existing links are skipped</small>
+            </span>
           </label>
-          <label className="check">
+          <label className={`radio-card ${mode === "replace" ? "selected" : ""}`}>
             <input
               type="radio"
               name="mode"
@@ -116,11 +136,14 @@ export function SettingsView({ sessions }: { sessions: SessionInfo[] }) {
               checked={mode === "replace"}
               onChange={() => setMode("replace")}
             />
-            <span>Replace: wipe current data, then import</span>
+            <span>
+              <strong>Replace</strong>
+              <small className="muted">Wipe current data first, then import</small>
+            </span>
           </label>
-          {importState && !importState.ok && <p className="error">{importState.error}</p>}
+          {importState && !importState.ok && <p className="error banner">{importState.error}</p>}
           {importState?.ok && (
-            <p className="success">
+            <p className="success banner">
               Imported {importState.summary.bookmarks} bookmarks, {importState.summary.folders} new folders and{" "}
               {importState.summary.clips} clips.
               {(importState.summary.skippedBookmarks > 0 || importState.summary.skippedClips > 0) &&
@@ -129,7 +152,8 @@ export function SettingsView({ sessions }: { sessions: SessionInfo[] }) {
           )}
           <div>
             <button className="btn primary" type="submit" disabled={importPending}>
-              {importPending ? "Importing…" : "Import"}
+              <UploadIcon size={15} />
+              <span>{importPending ? "Importing…" : "Import"}</span>
             </button>
           </div>
         </form>

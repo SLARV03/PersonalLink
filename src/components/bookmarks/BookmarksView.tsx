@@ -24,6 +24,17 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { createFolder, deleteFolder, moveBookmark, moveFolder, renameFolder } from "@/app/actions/bookmarks";
+import {
+  BookmarkIcon,
+  EditIcon,
+  ExternalLinkIcon,
+  FolderIcon,
+  GripIcon,
+  PlusIcon,
+  SakuraFlower,
+  SearchIcon,
+  TrashIcon,
+} from "@/components/Icons";
 import { hostnameOf } from "@/lib/utils";
 import { BookmarkEditor } from "./BookmarkEditor";
 
@@ -93,7 +104,6 @@ export function BookmarksView({
       })
       .sort((a, b) => {
         if (view === "all") {
-          // Group by folder order, Unsorted last.
           const fa = a.folderId ? folders.findIndex((f) => f.id === a.folderId) : Infinity;
           const fb = b.folderId ? folders.findIndex((f) => f.id === b.folderId) : Infinity;
           if (fa !== fb) return fa - fb;
@@ -127,7 +137,6 @@ export function BookmarksView({
         droppableContainers: args.droppableContainers.filter((c) => String(c.id).startsWith("folder:")),
       });
     }
-    // Bookmarks: dropping onto a folder in the sidebar wins when the pointer is over it.
     const within = pointerWithin({
       ...args,
       droppableContainers: args.droppableContainers.filter((c) => /^(folder:|drop:)/.test(String(c.id))),
@@ -176,7 +185,6 @@ export function BookmarksView({
     const moving = items.find((b) => b.id === aId);
     if (!moving) return;
 
-    // Dropped on a folder (or Unsorted) in the sidebar: move to the end of it.
     if (oKind === "folder" || oKind === "drop") {
       const target = oKind === "drop" ? null : oId;
       if (moving.folderId === target) return;
@@ -185,13 +193,11 @@ export function BookmarksView({
       return;
     }
 
-    // Reordered within the current folder.
     if (oKind === "bm" && canReorder && aId !== oId) {
       const oldIndex = visible.findIndex((b) => b.id === aId);
       const newIndex = visible.findIndex((b) => b.id === oId);
       if (oldIndex < 0 || newIndex < 0) return;
       const ordered = arrayMove(visible, oldIndex, newIndex);
-      // Give local items temporary positions matching the new order.
       const rank = new Map(ordered.map((b, i) => [b.id, String(i).padStart(6, "0")]));
       setItems((prev) => prev.map((b) => (rank.has(b.id) ? { ...b, position: rank.get(b.id)! } : b)));
       run(() => moveBookmark(aId, moving.folderId, ordered.map((b) => b.id)));
@@ -218,13 +224,22 @@ export function BookmarksView({
       onDragEnd={onDragEnd}
       onDragCancel={() => setDragging(null)}
     >
-      <div className="bm-layout">
+      <div className="bm-layout fade-up">
         <aside className="bm-sidebar card">
-          <button type="button" className={`folder-item ${view === "all" ? "active" : ""}`} onClick={() => setView("all")}>
-            <span>All</span>
+          <button
+            type="button"
+            className={`folder-item ${view === "all" ? "active" : ""}`}
+            onClick={() => setView("all")}
+          >
+            <BookmarkIcon size={15} className="folder-icon" />
+            <span className="folder-label">All</span>
             <span className="count">{items.length}</span>
           </button>
-          <UnsortedTarget active={view === "unsorted"} count={counts.get("unsorted") ?? 0} onClick={() => setView("unsorted")} />
+          <UnsortedTarget
+            active={view === "unsorted"}
+            count={counts.get("unsorted") ?? 0}
+            onClick={() => setView("unsorted")}
+          />
           <div className="folder-divider">Folders</div>
           <SortableContext items={folders.map((f) => `folder:${f.id}`)} strategy={verticalListSortingStrategy}>
             {folders.map((f) => (
@@ -239,7 +254,8 @@ export function BookmarksView({
           </SortableContext>
           {newFolder === null ? (
             <button type="button" className="folder-item add" onClick={() => setNewFolder("")}>
-              + New folder
+              <PlusIcon size={15} />
+              <span>New folder</span>
             </button>
           ) : (
             <form
@@ -289,38 +305,49 @@ export function BookmarksView({
                   </button>
                 </form>
               ) : (
-                <h2>{heading}</h2>
+                <div className="row">
+                  <SakuraFlower size={18} className="sakura-accent" />
+                  <h2>{heading}</h2>
+                </div>
               )}
-              <div className="row">
+              <div className="row wrap">
                 {currentFolder && renaming === null && (
                   <>
                     <button type="button" className="btn small" onClick={() => setRenaming(currentFolder.name)}>
-                      Rename
+                      <EditIcon size={14} />
+                      <span>Rename</span>
                     </button>
-                    <button type="button" className="btn small danger" onClick={() => setConfirmDelete(true)}>
-                      Delete folder
+                    <button type="button" className="btn small danger ghost-btn" onClick={() => setConfirmDelete(true)}>
+                      <TrashIcon size={14} />
+                      <span>Delete</span>
                     </button>
                   </>
                 )}
                 <button type="button" className="btn primary" onClick={() => setEditing("new")}>
-                  + Add bookmark
+                  <PlusIcon size={16} />
+                  <span>Add bookmark</span>
                 </button>
               </div>
             </div>
-            <input
-              type="search"
-              className="search"
-              placeholder="Search title, link, note or tag…"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
+
+            <div className="search-wrap">
+              <SearchIcon size={16} className="search-icon" />
+              <input
+                type="search"
+                className="search"
+                placeholder="Search title, link, note or tag…"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </div>
+
             {usedTags.length > 0 && (
               <div className="tag-list">
                 {usedTags.map((t) => {
                   const on = activeTags.some((a) => a.toLowerCase() === t.toLowerCase());
                   return (
                     <button key={t} type="button" className={`tag ${on ? "on" : "ghost"}`} onClick={() => toggleTag(t)}>
-                      {t}
+                      #{t}
                     </button>
                   );
                 })}
@@ -331,6 +358,7 @@ export function BookmarksView({
                 )}
               </div>
             )}
+
             {!canReorder && visible.length > 1 && (
               <p className="muted small">
                 {view === "all"
@@ -339,14 +367,17 @@ export function BookmarksView({
               </p>
             )}
             {error && (
-              <p className="error" role="alert">
+              <p className="error banner" role="alert">
                 {error}
               </p>
             )}
           </div>
 
           {visible.length === 0 ? (
-            <p className="muted center">{filtering ? "No bookmarks match." : "No bookmarks here yet."}</p>
+            <div className="empty-state">
+              <SakuraFlower size={28} className="sakura-accent" />
+              <p className="muted">{filtering ? "No bookmarks match your filter." : "No bookmarks here yet."}</p>
+            </div>
           ) : (
             <SortableContext items={visible.map((b) => `bm:${b.id}`)} strategy={verticalListSortingStrategy}>
               <ul className="bm-list">
@@ -368,9 +399,15 @@ export function BookmarksView({
 
       <DragOverlay>
         {draggedBookmark ? (
-          <div className="card drag-overlay">{draggedBookmark.title}</div>
+          <div className="card drag-overlay">
+            <BookmarkIcon size={15} className="sakura-accent" />
+            <span>{draggedBookmark.title}</span>
+          </div>
         ) : draggedFolder ? (
-          <div className="card drag-overlay">{draggedFolder.name}</div>
+          <div className="card drag-overlay">
+            <FolderIcon size={15} className="sakura-accent" />
+            <span>{draggedFolder.name}</span>
+          </div>
         ) : null}
       </DragOverlay>
 
@@ -388,14 +425,14 @@ export function BookmarksView({
         <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && setConfirmDelete(false)}>
           <div className="card modal">
             <h2>Delete “{currentFolder.name}”?</h2>
-            <p>
+            <p className="muted">
               This folder has {counts.get(currentFolder.id) ?? 0} bookmark
               {(counts.get(currentFolder.id) ?? 0) === 1 ? "" : "s"}. What should happen to them?
             </p>
             <div className="stack">
               <button
                 type="button"
-                className="btn"
+                className="btn soft"
                 onClick={() => {
                   setConfirmDelete(false);
                   setView("unsorted");
@@ -435,7 +472,8 @@ function UnsortedTarget({ active, count, onClick }: { active: boolean; count: nu
       className={`folder-item ${active ? "active" : ""} ${isOver ? "drop-over" : ""}`}
       onClick={onClick}
     >
-      <span>Unsorted</span>
+      <FolderIcon size={15} className="folder-icon" />
+      <span className="folder-label">Unsorted</span>
       <span className="count">{count}</span>
     </button>
   );
@@ -458,14 +496,15 @@ function SortableFolder({
   return (
     <div
       ref={setNodeRef}
-      style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.4 : 1 }}
+      style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.35 : 1 }}
       className={`folder-item ${active ? "active" : ""} ${bookmarkOver ? "drop-over" : ""}`}
     >
       <span className="drag-handle" {...attributes} {...listeners} aria-label={`Reorder ${folder.name}`}>
-        ⋮⋮
+        <GripIcon size={14} />
       </span>
       <button type="button" className="folder-name" onClick={onClick}>
-        {folder.name}
+        <FolderIcon size={15} className="folder-icon" />
+        <span>{folder.name}</span>
       </button>
       <span className="count">{count}</span>
     </div>
@@ -491,19 +530,20 @@ function SortableBookmark({
   return (
     <li
       ref={setNodeRef}
-      style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.4 : 1 }}
+      style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.35 : 1 }}
       className="card bm-item"
     >
       <span className="drag-handle" {...attributes} {...listeners} aria-label={`Drag ${bookmark.title}`}>
-        ⋮⋮
+        <GripIcon size={16} />
       </span>
       <div className="bm-content">
         <a href={bookmark.url} target="_blank" rel="noopener noreferrer" className="bm-title">
-          {bookmark.title}
+          <span>{bookmark.title}</span>
+          <ExternalLinkIcon size={13} className="inline-icon muted-icon" />
         </a>
         <div className="muted small bm-host">
           {hostnameOf(bookmark.url)}
-          {folderName && <> · {folderName}</>}
+          {folderName && <span className="folder-chip">{folderName}</span>}
         </div>
         {bookmark.note && <p className="bm-note">{bookmark.note}</p>}
         {bookmark.tags.length > 0 && (
@@ -515,14 +555,15 @@ function SortableBookmark({
                 className={`tag small ${activeTags.some((a) => a.toLowerCase() === t.toLowerCase()) ? "on" : "ghost"}`}
                 onClick={() => onTag(t)}
               >
-                {t}
+                #{t}
               </button>
             ))}
           </div>
         )}
       </div>
-      <button type="button" className="btn small" onClick={onEdit}>
-        Edit
+      <button type="button" className="btn small ghost-btn" onClick={onEdit} aria-label={`Edit ${bookmark.title}`}>
+        <EditIcon size={14} />
+        <span>Edit</span>
       </button>
     </li>
   );
