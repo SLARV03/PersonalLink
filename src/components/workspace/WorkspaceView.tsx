@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -108,6 +108,21 @@ export function WorkspaceView({
   const [actionError, setActionError] = useState<string | null>(null);
   const [savingClip, startClipTransition] = useTransition();
   const [, startTransition] = useTransition();
+
+  // Sliding indicator for the All / Clips / Bookmarks segmented control
+  const segRefs = useRef<Record<KindFilter, HTMLButtonElement | null>>({ all: null, clips: null, bookmarks: null });
+  const [segThumb, setSegThumb] = useState<{ x: number; width: number; ready: boolean }>({ x: 0, width: 0, ready: false });
+
+  const updateSegThumb = useCallback(() => {
+    const active = segRefs.current[kindFilter];
+    if (!active) return;
+    setSegThumb({ x: active.offsetLeft, width: active.offsetWidth, ready: true });
+  }, [kindFilter]);
+
+  useEffect(() => {
+    window.addEventListener("resize", updateSegThumb);
+    return () => window.removeEventListener("resize", updateSegThumb);
+  }, [updateSegThumb]);
 
   useEffect(() => {
     if (view !== "all" && view !== "unsorted" && !folders.some((f) => f.id === view)) setView("all");
@@ -348,6 +363,10 @@ export function WorkspaceView({
 
   const folderStat = currentFolder ? (counts.get(currentFolder.id) ?? { total: 0, bookmarks: 0, clips: 0 }) : null;
 
+  useLayoutEffect(() => {
+    updateSegThumb();
+  }, [updateSegThumb, visibleClips.length, visibleBookmarks.length]);
+
   return (
     <DndContext
       sensors={sensors}
@@ -356,7 +375,7 @@ export function WorkspaceView({
       onDragEnd={onDragEnd}
       onDragCancel={() => setDragging(null)}
     >
-      <div className="bm-layout fade-up">
+      <div className="bm-layout">
         {/* Shared Folder Sidebar */}
         <aside className="bm-sidebar card">
           <button
@@ -480,7 +499,18 @@ export function WorkspaceView({
               </div>
 
               <div className="segmented" role="tablist" aria-label="Filter item type">
+                <span
+                  className={`seg-thumb ${segThumb.ready ? "ready" : ""}`}
+                  aria-hidden="true"
+                  style={{
+                    width: `${segThumb.width}px`,
+                    transform: `translate3d(${segThumb.x}px, 0, 0)`,
+                  }}
+                />
                 <button
+                  ref={(el) => {
+                    segRefs.current.all = el;
+                  }}
                   type="button"
                   role="tab"
                   aria-selected={kindFilter === "all"}
@@ -490,6 +520,9 @@ export function WorkspaceView({
                   All <span className="seg-count">{visibleClips.length + visibleBookmarks.length}</span>
                 </button>
                 <button
+                  ref={(el) => {
+                    segRefs.current.clips = el;
+                  }}
                   type="button"
                   role="tab"
                   aria-selected={kindFilter === "clips"}
@@ -501,6 +534,9 @@ export function WorkspaceView({
                   <span className="seg-count">{visibleClips.length}</span>
                 </button>
                 <button
+                  ref={(el) => {
+                    segRefs.current.bookmarks = el;
+                  }}
                   type="button"
                   role="tab"
                   aria-selected={kindFilter === "bookmarks"}
@@ -541,122 +577,128 @@ export function WorkspaceView({
             )}
           </div>
 
-          {/* Quick Clipboard Composer (visible in All & Clips views) */}
-          {showClips && (
-            <section
-              className={`card composer ${dragFileOver ? "drop-over" : ""}`}
-              onDragOver={(e) => {
-                if (clipFull || !Array.from(e.dataTransfer.types).includes("Files")) return;
-                e.preventDefault();
-                setDragFileOver(true);
-              }}
-              onDragLeave={() => setDragFileOver(false)}
-              onDrop={(e) => {
-                setDragFileOver(false);
-                const files = Array.from(e.dataTransfer.files).filter((f) => f.type.startsWith("image/"));
-                if (!files.length) return;
-                e.preventDefault();
-                if (clipFull) {
-                  setComposerError(`Clipboard is full (${CLIP_LIMIT}/${CLIP_LIMIT}). Delete a clip to add a new one.`);
-                  return;
-                }
-                void addImages(files);
-              }}
-            >
-              <div className="row between wrap">
-                <div className="row">
-                  <ClipboardIcon size={16} className="sakura-accent" />
-                  <h3>Quick clipboard</h3>
-                  {currentFolder && <span className="folder-chip">in {currentFolder.name}</span>}
-                </div>
-                <span
-                  className={`counter-pill ${clipFull ? "full" : clipNearFull ? "near" : ""}`}
-                  title="Total clips stored"
-                >
-                  {clipCount} / {CLIP_LIMIT} clips
-                </span>
-              </div>
-
-              <textarea
-                value={clipText}
-                onChange={(e) => setClipText(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-                    e.preventDefault();
-                    submitClipText();
-                  }
+          {/* Quick Clipboard Composer (smoothly folds away in Bookmarks-only view) */}
+          <div className={`collapse-wrap ${showClips ? "open" : ""}`} aria-hidden={!showClips}>
+            <div className="collapse-inner">
+              <section
+                className={`card composer ${dragFileOver ? "drop-over" : ""}`}
+                onDragOver={(e) => {
+                  if (clipFull || !Array.from(e.dataTransfer.types).includes("Files")) return;
+                  e.preventDefault();
+                  setDragFileOver(true);
                 }}
-                placeholder={
-                  clipFull
-                    ? "Clipboard is full. Delete a clip to add a new one."
-                    : "Type or paste text, a link, or press Ctrl+V / drop an image…"
-                }
-                rows={2}
-                disabled={clipFull}
-              />
+                onDragLeave={() => setDragFileOver(false)}
+                onDrop={(e) => {
+                  setDragFileOver(false);
+                  const files = Array.from(e.dataTransfer.files).filter((f) => f.type.startsWith("image/"));
+                  if (!files.length) return;
+                  e.preventDefault();
+                  if (clipFull) {
+                    setComposerError(`Clipboard is full (${CLIP_LIMIT}/${CLIP_LIMIT}). Delete a clip to add a new one.`);
+                    return;
+                  }
+                  void addImages(files);
+                }}
+              >
+                <div className="row between wrap">
+                  <div className="row">
+                    <ClipboardIcon size={16} className="sakura-accent" />
+                    <h3>Quick clipboard</h3>
+                    {currentFolder && <span className="folder-chip">in {currentFolder.name}</span>}
+                  </div>
+                  <span
+                    className={`counter-pill ${clipFull ? "full" : clipNearFull ? "near" : ""}`}
+                    title="Total clips stored"
+                  >
+                    {clipCount} / {CLIP_LIMIT} clips
+                  </span>
+                </div>
 
-              {showClipTags && !clipFull && (
-                <TagInput value={clipTags} onChange={setClipTags} suggestions={allTags} />
-              )}
+                <textarea
+                  value={clipText}
+                  onChange={(e) => setClipText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+                      e.preventDefault();
+                      submitClipText();
+                    }
+                  }}
+                  placeholder={
+                    clipFull
+                      ? "Clipboard is full. Delete a clip to add a new one."
+                      : "Type or paste text, a link, or press Ctrl+V / drop an image…"
+                  }
+                  rows={2}
+                  disabled={clipFull || !showClips}
+                />
 
-              <div className="row between wrap">
-                <div className="row wrap">
+                <div className={`collapse-wrap ${showClipTags && !clipFull ? "open" : ""}`}>
+                  <div className="collapse-inner">
+                    <TagInput value={clipTags} onChange={setClipTags} suggestions={allTags} />
+                  </div>
+                </div>
+
+                <div className="row between wrap">
+                  <div className="row wrap">
+                    <button
+                      type="button"
+                      className="btn small soft"
+                      onClick={() => fileRef.current?.click()}
+                      disabled={clipFull || !showClips}
+                    >
+                      <ImageIcon size={15} />
+                      <span>Add image</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={`btn small ${showClipTags || clipTags.length > 0 ? "pin-active" : "ghost-btn"}`}
+                      onClick={() => setShowClipTags((v) => !v)}
+                      disabled={clipFull || !showClips}
+                    >
+                      <span>{clipTags.length > 0 ? `Tags (${clipTags.length})` : "+ Tags"}</span>
+                    </button>
+                    <input
+                      ref={fileRef}
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      hidden
+                      onChange={(e) => {
+                        const files = Array.from(e.target.files ?? []);
+                        e.target.value = "";
+                        void addImages(files);
+                      }}
+                    />
+                    {uploading > 0 && <span className="muted small uploading-pulse">Uploading {uploading}…</span>}
+                  </div>
                   <button
                     type="button"
-                    className="btn small soft"
-                    onClick={() => fileRef.current?.click()}
-                    disabled={clipFull}
+                    className="btn primary small"
+                    onClick={submitClipText}
+                    disabled={clipFull || !showClips || savingClip || !clipText.trim()}
                   >
-                    <ImageIcon size={15} />
-                    <span>Add image</span>
+                    {savingClip ? "Saving…" : "Save clip"}
                   </button>
-                  <button
-                    type="button"
-                    className={`btn small ${showClipTags || clipTags.length > 0 ? "pin-active" : "ghost-btn"}`}
-                    onClick={() => setShowClipTags((v) => !v)}
-                    disabled={clipFull}
-                  >
-                    <span>{clipTags.length > 0 ? `Tags (${clipTags.length})` : "+ Tags"}</span>
-                  </button>
-                  <input
-                    ref={fileRef}
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    hidden
-                    onChange={(e) => {
-                      const files = Array.from(e.target.files ?? []);
-                      e.target.value = "";
-                      void addImages(files);
-                    }}
-                  />
-                  {uploading > 0 && <span className="muted small uploading-pulse">Uploading {uploading}…</span>}
                 </div>
-                <button
-                  type="button"
-                  className="btn primary small"
-                  onClick={submitClipText}
-                  disabled={clipFull || savingClip || !clipText.trim()}
-                >
-                  {savingClip ? "Saving…" : "Save clip"}
-                </button>
-              </div>
 
-              {clipFull && (
-                <div className="warn banner row">
-                  <KuromiSticker mood="shocked" size={44} />
-                  <span>Clipboard is full ({CLIP_LIMIT}/{CLIP_LIMIT})! Delete a clip to save a new one.</span>
-                </div>
-              )}
-              {composerError && (
-                <div className="error banner row" role="alert">
-                  <KuromiSticker mood="crying" size={44} />
-                  <span>{composerError}</span>
-                </div>
-              )}
-            </section>
-          )}
+                {clipFull && (
+                  <div className="warn banner row">
+                    <KuromiSticker mood="shocked" size={44} />
+                    <span>Clipboard is full ({CLIP_LIMIT}/{CLIP_LIMIT})! Delete a clip to save a new one.</span>
+                  </div>
+                )}
+                {composerError && (
+                  <div className="error banner row" role="alert">
+                    <KuromiSticker mood="crying" size={44} />
+                    <span>{composerError}</span>
+                  </div>
+                )}
+              </section>
+            </div>
+          </div>
 
+          {/* Animated Content Panel (smoothly glides when switching folders, item types, or tags) */}
+          <div key={`${view}:${kindFilter}:${activeTags.join(",")}`} className="panel-switch">
           {/* Expressive Kuromi Empty States */}
           {shownCount === 0 ? (
             <div className="empty-state">
@@ -767,6 +809,7 @@ export function WorkspaceView({
               )}
             </div>
           )}
+          </div>
         </section>
       </div>
 

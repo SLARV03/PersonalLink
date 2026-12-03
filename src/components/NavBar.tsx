@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useTransition } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { RefreshIcon, SakuraFlower, SettingsIcon } from "./Icons";
 import { KuromiSticker } from "./KuromiSticker";
 import { ThemeToggle } from "./ThemeToggle";
@@ -17,24 +17,60 @@ export function NavBar() {
   const router = useRouter();
   const [refreshing, startTransition] = useTransition();
 
+  const navRef = useRef<HTMLDivElement>(null);
+  const linkRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
+  const [pill, setPill] = useState<{ x: number; width: number; ready: boolean }>({ x: 0, width: 0, ready: false });
+
+  const updatePill = useCallback(() => {
+    const active = linkRefs.current[pathname];
+    if (!active) return;
+    setPill({ x: active.offsetLeft, width: active.offsetWidth, ready: true });
+  }, [pathname]);
+
+  useLayoutEffect(() => {
+    updatePill();
+  }, [updatePill]);
+
+  useEffect(() => {
+    window.addEventListener("resize", updatePill);
+    return () => window.removeEventListener("resize", updatePill);
+  }, [updatePill]);
+
   return (
     <header className="nav">
       <div className="nav-inner container">
-        <Link href="/" className="brand-link" aria-label="PersonalLink home">
+        <Link href="/" className="brand-link" aria-label="Ariboard home">
           <KuromiSticker mood="wink" size={34} className="brand-emblem" />
-          <span className="brand">PersonalLink</span>
+          <span className="brand">Ariboard</span>
         </Link>
         <nav aria-label="Main navigation">
-          {LINKS.map((l) => {
-            const Icon = l.icon;
-            const active = pathname === l.href;
-            return (
-              <Link key={l.href} href={l.href} className={active ? "active" : ""}>
-                <Icon size={16} />
-                <span>{l.label}</span>
-              </Link>
-            );
-          })}
+          <div className="nav-track" ref={navRef}>
+            <span
+              className={`nav-pill ${pill.ready ? "ready" : ""}`}
+              aria-hidden="true"
+              style={{
+                width: `${pill.width}px`,
+                transform: `translate3d(${pill.x}px, 0, 0)`,
+              }}
+            />
+            {LINKS.map((l) => {
+              const Icon = l.icon;
+              const active = pathname === l.href;
+              return (
+                <Link
+                  key={l.href}
+                  href={l.href}
+                  ref={(el) => {
+                    linkRefs.current[l.href] = el;
+                  }}
+                  className={active ? "active" : ""}
+                >
+                  <Icon size={16} />
+                  <span>{l.label}</span>
+                </Link>
+              );
+            })}
+          </div>
         </nav>
         <div className="nav-actions">
           <ThemeToggle />

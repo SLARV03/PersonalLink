@@ -25,7 +25,7 @@ export function LoginForm() {
       <form action={formAction} className="card login-card fade-up">
         <div className="login-header">
           <KuromiSticker mood={mood} size={104} className="login-sticker" />
-          <h1>PersonalLink</h1>
+          <h1>Ariboard</h1>
           <p className="muted small">
             {pending
               ? "Unlocking your space…"

@@ -18,7 +18,7 @@ export function SettingsView({ sessions }: { sessions: SessionInfo[] }) {
   const [mode, setMode] = useState<"merge" | "replace">("merge");
 
   return (
-    <div className="stack narrow fade-up">
+    <div className="stack narrow">
       <section className="card stack">
         <div className="row">
           <LockIcon size={18} className="sakura-accent" />

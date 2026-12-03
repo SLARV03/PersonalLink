@@ -26,7 +26,7 @@ export async function importAction(_prev: ImportState, formData: FormData): Prom
     return { ok: true, summary };
   } catch (e) {
     if (e instanceof z.ZodError) {
-      return { ok: false, error: "That doesn't look like a PersonalLink backup file." };
+      return { ok: false, error: "That doesn't look like an Ariboard backup file." };
     }
     console.error(e);
     return { ok: false, error: "Import failed. Nothing was changed." };

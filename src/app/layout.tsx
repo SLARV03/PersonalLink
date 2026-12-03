@@ -22,7 +22,7 @@ const monoFont = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "PersonalLink",
+  title: "Ariboard",
   description: "Private bookmarks and clipboard",
   robots: { index: false, follow: false },
 };

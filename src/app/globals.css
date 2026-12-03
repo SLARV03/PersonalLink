@@ -1,5 +1,5 @@
 /* ==========================================================================
-   PersonalLink — Kuromi × Cherry Blossom (Sakura) Theme
+   Ariboard — Kuromi × Cherry Blossom (Sakura) Theme
    Soft, clean, airy daily utility with tactile keycap micro-interactions.
    ========================================================================== */
 
@@ -216,32 +216,110 @@ p {
 
 .sakura-petal {
   position: absolute;
-  top: -28px;
+  top: -32px;
   color: var(--petal);
   opacity: 0;
   animation: sakuraFall linear infinite;
   will-change: transform, opacity;
 }
+.sakura-petal.depth-far {
+  --petal-peak: 0.3;
+  filter: blur(0.4px);
+}
+.sakura-petal.depth-mid {
+  --petal-peak: 0.44;
+}
+.sakura-petal.depth-near {
+  --petal-peak: 0.56;
+  filter: drop-shadow(0 2px 6px rgba(240, 140, 179, 0.22));
+}
 
 @keyframes sakuraFall {
   0% {
-    transform: translate3d(0, -10px, 0) rotate(0deg);
+    transform: translate3d(0, -14px, 0) rotate(0deg);
     opacity: 0;
   }
-  12% {
-    opacity: 0.34;
+  10% {
+    opacity: var(--petal-peak, 0.42);
   }
-  50% {
-    transform: translate3d(var(--drift, 30px), 52vh, 0) rotate(170deg);
-    opacity: 0.3;
+  35% {
+    transform: translate3d(var(--drift, 32px), 34vh, 0) rotate(120deg);
+    opacity: var(--petal-peak, 0.42);
   }
-  88% {
-    opacity: 0.24;
+  70% {
+    transform: translate3d(calc(var(--drift, 32px) * -0.45), 72vh, 0) rotate(250deg);
+    opacity: calc(var(--petal-peak, 0.42) * 0.85);
+  }
+  90% {
+    opacity: calc(var(--petal-peak, 0.42) * 0.6);
   }
   100% {
-    transform: translate3d(calc(var(--drift, 30px) * -0.5), 106vh, 0) rotate(350deg);
+    transform: translate3d(calc(var(--drift, 32px) * 0.35), 106vh, 0) rotate(365deg);
     opacity: 0;
   }
+}
+
+/* Entrance & Smooth View Transitions --------------------------------------- */
+@keyframes pageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.994);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes panelSwitch {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.page-transition {
+  animation: pageEnter 0.36s var(--ease) both;
+}
+
+.panel-switch {
+  animation: panelSwitch 0.28s var(--ease) both;
+}
+
+.collapse-wrap {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transform: translateY(-4px);
+  pointer-events: none;
+  margin-top: -14px;
+  transition:
+    grid-template-rows 0.32s var(--ease),
+    opacity 0.24s var(--ease),
+    transform 0.32s var(--ease),
+    margin-top 0.32s var(--ease);
+}
+.collapse-wrap.open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+  margin-top: 0;
+}
+.composer .collapse-wrap {
+  margin-top: -12px;
+}
+.composer .collapse-wrap.open {
+  margin-top: 0;
+}
+.collapse-inner {
+  overflow: hidden;
+  padding: 2px;
+  margin: -2px;
 }
 
 /* Entrance & Micro Animations ---------------------------------------------- */
@@ -656,7 +734,6 @@ textarea {
 
 .nav nav {
   display: flex;
-  gap: 4px;
   flex: 1;
   justify-content: center;
   overflow-x: auto;
@@ -666,7 +743,42 @@ textarea {
   display: none;
 }
 
+.nav-track {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+}
+
+.nav-pill {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  border-radius: 999px;
+  background: var(--sakura-soft);
+  box-shadow:
+    inset 0 0 0 1px var(--sakura-border),
+    0 2px 8px -3px rgba(72, 41, 88, 0.14);
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, width;
+}
+.nav-pill.ready {
+  opacity: 1;
+  transition:
+    transform 0.34s var(--ease),
+    width 0.34s var(--ease),
+    opacity 0.2s var(--ease);
+}
+
 .nav nav a {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -674,22 +786,16 @@ textarea {
   text-decoration: none;
   font-size: 0.9rem;
   font-weight: 600;
-  padding: 7px 14px;
+  padding: 6px 15px;
   border-radius: 999px;
   white-space: nowrap;
-  transition:
-    background-color 0.2s var(--ease),
-    color 0.2s var(--ease),
-    transform 0.16s var(--ease);
+  transition: color 0.22s var(--ease);
 }
 .nav nav a:hover {
   color: var(--text);
-  background: var(--surface-soft);
 }
 .nav nav a.active {
   color: var(--primary);
-  background: var(--sakura-soft);
-  box-shadow: inset 0 0 0 1px var(--sakura-border);
 }
 
 .nav-actions {
@@ -1345,6 +1451,7 @@ textarea {
 }
 
 .segmented {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -1354,7 +1461,29 @@ textarea {
   border: 1px solid var(--border);
   flex-shrink: 0;
 }
+.seg-thumb {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 0;
+  border-radius: 9px;
+  background: var(--surface-solid);
+  border: 1px solid var(--sakura-border);
+  box-shadow: 0 2px 10px -3px rgba(72, 41, 88, 0.18);
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, width;
+}
+.seg-thumb.ready {
+  opacity: 1;
+  transition:
+    transform 0.32s var(--ease),
+    width 0.32s var(--ease),
+    opacity 0.2s var(--ease);
+}
 .segmented button {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -1367,20 +1496,13 @@ textarea {
   padding: 5px 11px;
   border-radius: 9px;
   cursor: pointer;
-  transition:
-    background-color 0.18s var(--ease),
-    color 0.18s var(--ease),
-    border-color 0.18s var(--ease),
-    box-shadow 0.18s var(--ease);
+  transition: color 0.22s var(--ease);
 }
 .segmented button:hover {
   color: var(--text);
 }
 .segmented button.active {
-  background: var(--surface-solid);
   color: var(--primary);
-  border-color: var(--sakura-border);
-  box-shadow: 0 2px 8px -3px rgba(72, 41, 88, 0.16);
 }
 .seg-count {
   font-size: 0.74rem;

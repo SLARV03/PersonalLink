@@ -54,7 +54,7 @@ export async function buildExport() {
   ]);
 
   return {
-    app: "personallink",
+    app: "ariboard",
     version: BACKUP_VERSION,
     exportedAt: new Date().toISOString(),
     folders: folderRows.map((f) => ({ id: f.id, name: f.name })),
@@ -84,7 +84,7 @@ export async function buildExport() {
 }
 
 const backupSchema = z.object({
-  app: z.literal("personallink"),
+  app: z.enum(["ariboard", "personallink"]),
   version: z.number().int().min(1).max(BACKUP_VERSION),
   folders: z.array(z.object({ id: z.string(), name: z.string().min(1).max(100) })).max(1000),
   bookmarks: z

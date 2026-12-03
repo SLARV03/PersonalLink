@@ -1,4 +1,4 @@
-# PersonalLink
+# Ariboard
 
 A private, single-user website for managing bookmarks (folders, tags, notes, search, drag-and-drop) and a cross-device clipboard (text, links, and images), styled with a Kuromi × Cherry Blossom theme (light and dark modes). Built with Next.js (App Router), Neon Postgres, Drizzle ORM, and Vercel Blob.
 
