@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { deleteBookmark, saveBookmark } from "@/app/actions/bookmarks";
 import { SakuraFlower, TrashIcon } from "@/components/Icons";
 import { TagInput } from "./TagInput";
-import type { BookmarkDTO, FolderDTO } from "./BookmarksView";
+import type { BookmarkDTO, FolderDTO } from "@/components/workspace/types";
 
 export function BookmarkEditor({
   bookmark,

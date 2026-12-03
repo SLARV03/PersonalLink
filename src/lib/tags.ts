@@ -1,6 +1,6 @@
 import "server-only";
-import { inArray, notExists, sql, eq } from "drizzle-orm";
-import { bookmarkTags, tags } from "@/db/schema";
+import { and, eq, inArray, notExists, sql } from "drizzle-orm";
+import { bookmarkTags, clipTags, tags } from "@/db/schema";
 import type { db as Db } from "@/db";
 
 type Tx = Parameters<Parameters<typeof Db.transaction>[0]>[0] | typeof Db;
@@ -17,12 +17,9 @@ export function cleanTagNames(names: string[]) {
   return out.slice(0, 30);
 }
 
-/** Replaces a bookmark's tags, creating tags that don't exist yet (case-insensitive). */
-export async function setBookmarkTags(tx: Tx, bookmarkId: string, names: string[]) {
+async function resolveTagIds(tx: Tx, names: string[]) {
   const clean = cleanTagNames(names);
-  await tx.delete(bookmarkTags).where(eq(bookmarkTags.bookmarkId, bookmarkId));
-  if (!clean.length) return;
-
+  if (!clean.length) return [];
   for (const name of clean) {
     await tx.execute(sql`insert into tags (name) values (${name}) on conflict (lower(name)) do nothing`);
   }
@@ -31,16 +28,39 @@ export async function setBookmarkTags(tx: Tx, bookmarkId: string, names: string[
     .select({ id: tags.id })
     .from(tags)
     .where(inArray(sql`lower(${tags.name})`, lowered));
-  if (rows.length) {
-    await tx
-      .insert(bookmarkTags)
-      .values(rows.map((r) => ({ bookmarkId, tagId: r.id })))
-      .onConflictDoNothing();
-  }
+  return rows.map((r) => r.id);
 }
 
+/** Replaces a bookmark's tags, creating tags that don't exist yet (case-insensitive). */
+export async function setBookmarkTags(tx: Tx, bookmarkId: string, names: string[]) {
+  await tx.delete(bookmarkTags).where(eq(bookmarkTags.bookmarkId, bookmarkId));
+  const ids = await resolveTagIds(tx, names);
+  if (!ids.length) return;
+  await tx
+    .insert(bookmarkTags)
+    .values(ids.map((tagId) => ({ bookmarkId, tagId })))
+    .onConflictDoNothing();
+}
+
+/** Replaces a clip's tags, creating tags that don't exist yet (case-insensitive). */
+export async function setClipTags(tx: Tx, clipId: string, names: string[]) {
+  await tx.delete(clipTags).where(eq(clipTags.clipId, clipId));
+  const ids = await resolveTagIds(tx, names);
+  if (!ids.length) return;
+  await tx
+    .insert(clipTags)
+    .values(ids.map((tagId) => ({ clipId, tagId })))
+    .onConflictDoNothing();
+}
+
+/** Deletes tags not referenced by any bookmark or clip. */
 export async function deleteOrphanTags(tx: Tx) {
   await tx
     .delete(tags)
-    .where(notExists(tx.select({ x: sql`1` }).from(bookmarkTags).where(eq(bookmarkTags.tagId, tags.id))));
+    .where(
+      and(
+        notExists(tx.select({ x: sql`1` }).from(bookmarkTags).where(eq(bookmarkTags.tagId, tags.id))),
+        notExists(tx.select({ x: sql`1` }).from(clipTags).where(eq(clipTags.tagId, tags.id))),
+      ),
+    );
 }

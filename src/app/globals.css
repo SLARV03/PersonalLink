@@ -1301,6 +1301,134 @@ textarea {
   font-size: 0.82rem;
 }
 
+/* Kuromi Expression Stickers ----------------------------------------------- */
+@keyframes stickerPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.86) rotate(-3deg);
+  }
+  70% {
+    transform: scale(1.04) rotate(1deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+.kuromi-sticker {
+  display: block;
+  object-fit: contain;
+  user-select: none;
+  flex-shrink: 0;
+  filter: drop-shadow(0 5px 12px rgba(92, 49, 108, 0.16));
+  animation: stickerPop 0.34s var(--ease) both;
+}
+
+.login-sticker {
+  margin-bottom: 2px;
+}
+
+.modal-sticker {
+  margin: 0 auto;
+}
+
+/* Segmented Type Filter & Toolbar ------------------------------------------ */
+.toolbar-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.toolbar-row .search-wrap {
+  flex: 1 1 220px;
+}
+
+.segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 13px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.segmented button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 9px;
+  cursor: pointer;
+  transition:
+    background-color 0.18s var(--ease),
+    color 0.18s var(--ease),
+    border-color 0.18s var(--ease),
+    box-shadow 0.18s var(--ease);
+}
+.segmented button:hover {
+  color: var(--text);
+}
+.segmented button.active {
+  background: var(--surface-solid);
+  color: var(--primary);
+  border-color: var(--sakura-border);
+  box-shadow: 0 2px 8px -3px rgba(72, 41, 88, 0.16);
+}
+.seg-count {
+  font-size: 0.74rem;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+
+.empty-title {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 1.05rem;
+  color: var(--text);
+}
+
+.clip-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.clip-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.clip-tags {
+  margin-top: 2px;
+}
+.clip-preview-line {
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  word-break: break-word;
+}
+
+@media (max-width: 540px) {
+  .segmented {
+    width: 100%;
+  }
+  .segmented button {
+    flex: 1;
+    justify-content: center;
+    padding: 6px 8px;
+  }
+}
+
 /* Reduced Motion ----------------------------------------------------------- */
 @media (prefers-reduced-motion: reduce) {
   .sakura-backdrop {

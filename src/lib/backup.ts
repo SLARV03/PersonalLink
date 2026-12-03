@@ -6,9 +6,9 @@ import { del } from "@vercel/blob";
 import { db } from "@/db";
 import { bookmarks, clips, folders } from "@/db/schema";
 import { CLIP_LIMIT, MAX_TEXT_CLIP_BYTES, isBlobUrl, normalizeUrl } from "@/lib/utils";
-import { deleteOrphanTags, setBookmarkTags } from "@/lib/tags";
+import { deleteOrphanTags, setBookmarkTags, setClipTags } from "@/lib/tags";
 
-export const BACKUP_VERSION = 1;
+export const BACKUP_VERSION = 2;
 
 export async function buildExport() {
   const [folderRows, bookmarkRows, clipRows] = await Promise.all([
@@ -24,12 +24,33 @@ export async function buildExport() {
         tags: sql<string[]>`coalesce((
           select array_agg(t.name order by lower(t.name))
           from bookmark_tags bt join tags t on t.id = bt.tag_id
-          where bt.bookmark_id = ${bookmarks.id}
+          where bt.bookmark_id = "bookmarks"."id"
         ), '{}')`,
       })
       .from(bookmarks)
       .orderBy(sql`${bookmarks.folderId} nulls last`, sql`${bookmarks.position} collate "C"`),
-    db.select().from(clips).orderBy(desc(clips.createdAt)),
+    db
+      .select({
+        id: clips.id,
+        folderId: clips.folderId,
+        type: clips.type,
+        content: clips.content,
+        blobUrl: clips.blobUrl,
+        blobPathname: clips.blobPathname,
+        thumbUrl: clips.thumbUrl,
+        thumbPathname: clips.thumbPathname,
+        mimeType: clips.mimeType,
+        sizeBytes: clips.sizeBytes,
+        pinned: clips.pinned,
+        createdAt: clips.createdAt,
+        tags: sql<string[]>`coalesce((
+          select array_agg(t.name order by lower(t.name))
+          from clip_tags ct join tags t on t.id = ct.tag_id
+          where ct.clip_id = "clips"."id"
+        ), '{}')`,
+      })
+      .from(clips)
+      .orderBy(desc(clips.createdAt)),
   ]);
 
   return {
@@ -46,6 +67,8 @@ export async function buildExport() {
       createdAt: b.createdAt.toISOString(),
     })),
     clips: clipRows.map((c) => ({
+      folderId: c.folderId,
+      tags: c.tags ?? [],
       type: c.type,
       content: c.content,
       blobUrl: c.blobUrl,
@@ -62,7 +85,7 @@ export async function buildExport() {
 
 const backupSchema = z.object({
   app: z.literal("personallink"),
-  version: z.number().int().max(BACKUP_VERSION),
+  version: z.number().int().min(1).max(BACKUP_VERSION),
   folders: z.array(z.object({ id: z.string(), name: z.string().min(1).max(100) })).max(1000),
   bookmarks: z
     .array(
@@ -79,6 +102,8 @@ const backupSchema = z.object({
   clips: z
     .array(
       z.object({
+        folderId: z.string().nullable().optional(),
+        tags: z.array(z.string()).max(50).optional().default([]),
         type: z.enum(["text", "link", "image"]),
         content: z.string().nullable(),
         blobUrl: z.string().nullable(),
@@ -182,7 +207,7 @@ export async function importBackup(raw: unknown, mode: "merge" | "replace"): Pro
       summary.bookmarks++;
     }
 
-    // Clips: respect the cap; skip duplicates.
+    // Clips: respect the cap; skip duplicates; restore folder & tags.
     const existing = await tx.select().from(clips);
     const seen = new Set(existing.map((c) => (c.type === "image" ? c.blobUrl : c.content)));
     let count = existing.length;
@@ -197,18 +222,24 @@ export async function importBackup(raw: unknown, mode: "merge" | "replace"): Pro
       }
       seen.add(key);
       count++;
-      await tx.insert(clips).values({
-        type: c.type,
-        content: c.type === "image" ? null : c.content,
-        blobUrl: c.type === "image" ? c.blobUrl : null,
-        blobPathname: c.type === "image" ? c.blobPathname : null,
-        thumbUrl: c.type === "image" ? c.thumbUrl : null,
-        thumbPathname: c.type === "image" ? c.thumbPathname : null,
-        mimeType: c.mimeType,
-        sizeBytes: c.sizeBytes,
-        pinned: c.pinned,
-        createdAt: parseDate(c.createdAt),
-      });
+      const folderId = c.folderId ? (folderIdMap.get(c.folderId) ?? null) : null;
+      const [row] = await tx
+        .insert(clips)
+        .values({
+          folderId,
+          type: c.type,
+          content: c.type === "image" ? null : c.content,
+          blobUrl: c.type === "image" ? c.blobUrl : null,
+          blobPathname: c.type === "image" ? c.blobPathname : null,
+          thumbUrl: c.type === "image" ? c.thumbUrl : null,
+          thumbPathname: c.type === "image" ? c.thumbPathname : null,
+          mimeType: c.mimeType,
+          sizeBytes: c.sizeBytes,
+          pinned: c.pinned,
+          createdAt: parseDate(c.createdAt),
+        })
+        .returning({ id: clips.id });
+      if (c.tags?.length) await setClipTags(tx, row.id, c.tags);
       summary.clips++;
     }
   });

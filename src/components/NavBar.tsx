@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTransition } from "react";
-import { BookmarkIcon, ClipboardIcon, KuromiSakuraEmblem, RefreshIcon, SettingsIcon } from "./Icons";
+import { RefreshIcon, SakuraFlower, SettingsIcon } from "./Icons";
+import { KuromiSticker } from "./KuromiSticker";
 import { ThemeToggle } from "./ThemeToggle";
 
 const LINKS = [
-  { href: "/", label: "Clipboard", icon: ClipboardIcon },
-  { href: "/bookmarks", label: "Bookmarks", icon: BookmarkIcon },
+  { href: "/", label: "Space", icon: SakuraFlower },
   { href: "/settings", label: "Settings", icon: SettingsIcon },
 ];
 
@@ -21,7 +21,7 @@ export function NavBar() {
     <header className="nav">
       <div className="nav-inner container">
         <Link href="/" className="brand-link" aria-label="PersonalLink home">
-          <KuromiSakuraEmblem size={32} className="brand-emblem" />
+          <KuromiSticker mood="wink" size={34} className="brand-emblem" />
           <span className="brand">PersonalLink</span>
         </Link>
         <nav aria-label="Main navigation">

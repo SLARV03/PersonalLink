@@ -79,16 +79,34 @@ export const bookmarkTags = pgTable(
   (t) => [primaryKey({ columns: [t.bookmarkId, t.tagId] })],
 );
 
-export const clips = pgTable("clips", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  type: text("type", { enum: ["text", "link", "image"] }).notNull(),
-  content: text("content"),
-  blobUrl: text("blob_url"),
-  blobPathname: text("blob_pathname"),
-  thumbUrl: text("thumb_url"),
-  thumbPathname: text("thumb_pathname"),
-  mimeType: text("mime_type"),
-  sizeBytes: integer("size_bytes"),
-  pinned: boolean("pinned").notNull().default(false),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+export const clips = pgTable(
+  "clips",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    folderId: uuid("folder_id").references(() => folders.id, { onDelete: "set null" }),
+    type: text("type", { enum: ["text", "link", "image"] }).notNull(),
+    content: text("content"),
+    blobUrl: text("blob_url"),
+    blobPathname: text("blob_pathname"),
+    thumbUrl: text("thumb_url"),
+    thumbPathname: text("thumb_pathname"),
+    mimeType: text("mime_type"),
+    sizeBytes: integer("size_bytes"),
+    pinned: boolean("pinned").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("clips_folder_idx").on(t.folderId)],
+);
+
+export const clipTags = pgTable(
+  "clip_tags",
+  {
+    clipId: uuid("clip_id")
+      .notNull()
+      .references(() => clips.id, { onDelete: "cascade" }),
+    tagId: uuid("tag_id")
+      .notNull()
+      .references(() => tags.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.clipId, t.tagId] })],
+);

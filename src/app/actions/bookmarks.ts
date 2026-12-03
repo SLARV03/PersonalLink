@@ -2,12 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { del } from "@vercel/blob";
 import { generateKeyBetween, generateNKeysBetween } from "fractional-indexing";
 import { z } from "zod";
 import { db } from "@/db";
-import { bookmarks, folders } from "@/db/schema";
+import { bookmarks, clips, folders } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
-import { normalizeUrl } from "@/lib/utils";
+import { isBlobUrl, normalizeUrl } from "@/lib/utils";
 import { deleteOrphanTags, setBookmarkTags } from "@/lib/tags";
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -107,7 +108,7 @@ export async function saveBookmark(input: z.infer<typeof bookmarkSchema>): Promi
     await deleteOrphanTags(tx);
   });
 
-  revalidatePath("/bookmarks");
+  revalidatePath("/");
   return { ok: true };
 }
 
@@ -117,7 +118,7 @@ export async function deleteBookmark(id: string): Promise<Result> {
     await tx.delete(bookmarks).where(eq(bookmarks.id, uuid.parse(id)));
     await deleteOrphanTags(tx);
   });
-  revalidatePath("/bookmarks");
+  revalidatePath("/");
   return { ok: true };
 }
 
@@ -142,7 +143,7 @@ export async function moveBookmark(
     if (order) await applyOrder(tx, bookmarks, order, id);
   });
 
-  revalidatePath("/bookmarks");
+  revalidatePath("/");
   return { ok: true };
 }
 
@@ -161,7 +162,7 @@ export async function createFolder(name: string): Promise<Result & { id?: string
     .insert(folders)
     .values({ name: parsed.data, position: generateKeyBetween(last?.position ?? null, null) })
     .returning({ id: folders.id });
-  revalidatePath("/bookmarks");
+  revalidatePath("/");
   return { ok: true, id: row.id };
 }
 
@@ -170,18 +171,25 @@ export async function renameFolder(id: string, name: string): Promise<Result> {
   const parsed = folderName.safeParse(name);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   await db.update(folders).set({ name: parsed.data }).where(eq(folders.id, uuid.parse(id)));
-  revalidatePath("/bookmarks");
+  revalidatePath("/");
   return { ok: true };
 }
 
-/** mode "keep" moves the folder's bookmarks to Unsorted; "delete" removes them too. */
+/** mode "keep" moves the folder's bookmarks & clips to Unsorted; "delete" removes them too. */
 export async function deleteFolder(id: string, mode: "keep" | "delete"): Promise<Result> {
   await requireSession();
   uuid.parse(id);
+  const blobsToDelete: string[] = [];
+
   await db.transaction(async (tx) => {
     if (mode === "delete") {
+      const removedClips = await tx.delete(clips).where(eq(clips.folderId, id)).returning();
+      for (const c of removedClips) {
+        for (const u of [c.blobUrl, c.thumbUrl]) if (u && isBlobUrl(u)) blobsToDelete.push(u);
+      }
       await tx.delete(bookmarks).where(eq(bookmarks.folderId, id));
     } else {
+      await tx.update(clips).set({ folderId: null }).where(eq(clips.folderId, id));
       const moving = await tx
         .select({ id: bookmarks.id })
         .from(bookmarks)
@@ -200,7 +208,9 @@ export async function deleteFolder(id: string, mode: "keep" | "delete"): Promise
     await tx.delete(folders).where(eq(folders.id, id));
     await deleteOrphanTags(tx);
   });
-  revalidatePath("/bookmarks");
+
+  if (blobsToDelete.length) await del(blobsToDelete).catch((e) => console.error("Blob cleanup failed", e));
+  revalidatePath("/");
   return { ok: true };
 }
 
@@ -208,6 +218,6 @@ export async function moveFolder(id: string, orderedIds: string[]): Promise<Resu
   await requireSession();
   const order = z.array(uuid).max(1000).parse(orderedIds);
   await db.transaction((tx) => applyOrder(tx, folders, order, uuid.parse(id)));
-  revalidatePath("/bookmarks");
+  revalidatePath("/");
   return { ok: true };
 }

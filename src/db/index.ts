@@ -20,6 +20,7 @@ function getDb(): NodePgDatabase<typeof schema> {
     idleTimeoutMillis: 10_000,
     ssl: isLocal ? false : { rejectUnauthorized: true },
   });
+  pool.on("error", (err) => console.error("[db] idle client error:", err.message));
   globalThis.__plDb = drizzle(pool, { schema });
   return globalThis.__plDb;
 }

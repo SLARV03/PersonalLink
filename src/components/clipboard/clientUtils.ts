@@ -24,7 +24,10 @@ async function makeThumbnail(file: File): Promise<Blob | null> {
 }
 
 /** Uploads an image (original + small preview) straight to Vercel Blob, then records the clip. */
-export async function uploadImageClip(file: File): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function uploadImageClip(
+  file: File,
+  options?: { folderId?: string | null; tags?: string[] },
+): Promise<{ ok: true } | { ok: false; error: string }> {
   if (!file.type.startsWith("image/")) return { ok: false, error: "Only images can be added." };
   try {
     const name = safeName(file.name);
@@ -53,6 +56,8 @@ export async function uploadImageClip(file: File): Promise<{ ok: true } | { ok: 
       thumbPathname: thumbResult?.pathname ?? null,
       mimeType: file.type,
       sizeBytes: file.size,
+      folderId: options?.folderId ?? null,
+      tags: options?.tags ?? [],
     });
   } catch (err) {
     return { ok: false, error: (err as Error).message || "Upload failed." };

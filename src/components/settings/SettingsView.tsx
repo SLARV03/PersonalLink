@@ -5,6 +5,7 @@ import { changePasswordAction, logoutAction, logoutOthersAction } from "@/app/ac
 import { importAction, type ImportState } from "@/app/actions/backup";
 import { timeAgo } from "@/components/clipboard/clientUtils";
 import { DownloadIcon, LockIcon, LogOutIcon, SakuraFlower, UploadIcon } from "@/components/Icons";
+import { KuromiSticker } from "@/components/KuromiSticker";
 
 type SessionInfo = { id: string; device: string; remember: boolean; lastSeen: string; current: boolean };
 type Result = { ok: true; message?: string } | { ok: false; error: string } | null;
@@ -40,8 +41,18 @@ export function SettingsView({ sessions }: { sessions: SessionInfo[] }) {
             <span>Confirm new password</span>
             <input type="password" name="confirm" autoComplete="new-password" minLength={6} required />
           </label>
-          {pwState && !pwState.ok && <p className="error banner">{pwState.error}</p>}
-          {pwState?.ok && <p className="success banner">{pwState.message}</p>}
+          {pwState && !pwState.ok && (
+            <div className="error banner row" role="alert">
+              <KuromiSticker mood="grumpy" size={40} />
+              <span>{pwState.error}</span>
+            </div>
+          )}
+          {pwState?.ok && (
+            <div className="success banner row">
+              <KuromiSticker mood="blush" size={40} />
+              <span>{pwState.message}</span>
+            </div>
+          )}
           <div>
             <button className="btn primary" type="submit" disabled={pwPending}>
               {pwPending ? "Saving…" : "Change password"}
@@ -70,7 +81,12 @@ export function SettingsView({ sessions }: { sessions: SessionInfo[] }) {
             </li>
           ))}
         </ul>
-        {othersMsg && <p className="success banner">{othersMsg}</p>}
+        {othersMsg && (
+          <div className="success banner row">
+            <KuromiSticker mood="whistle" size={40} />
+            <span>{othersMsg}</span>
+          </div>
+        )}
         <div className="row wrap">
           <button
             type="button"
@@ -141,14 +157,28 @@ export function SettingsView({ sessions }: { sessions: SessionInfo[] }) {
               <small className="muted">Wipe current data first, then import</small>
             </span>
           </label>
-          {importState && !importState.ok && <p className="error banner">{importState.error}</p>}
+          {mode === "replace" && (
+            <div className="warn banner row">
+              <KuromiSticker mood="shocked" size={40} />
+              <span>Careful! Replace will wipe your current bookmarks and clips before importing.</span>
+            </div>
+          )}
+          {importState && !importState.ok && (
+            <div className="error banner row" role="alert">
+              <KuromiSticker mood="grumpy" size={40} />
+              <span>{importState.error}</span>
+            </div>
+          )}
           {importState?.ok && (
-            <p className="success banner">
-              Imported {importState.summary.bookmarks} bookmarks, {importState.summary.folders} new folders and{" "}
-              {importState.summary.clips} clips.
-              {(importState.summary.skippedBookmarks > 0 || importState.summary.skippedClips > 0) &&
-                ` Skipped ${importState.summary.skippedBookmarks} bookmarks (duplicates/invalid) and ${importState.summary.skippedClips} clips (duplicates or clipboard full).`}
-            </p>
+            <div className="success banner row">
+              <KuromiSticker mood="blush" size={40} />
+              <span>
+                Imported {importState.summary.bookmarks} bookmarks, {importState.summary.folders} new folders and{" "}
+                {importState.summary.clips} clips.
+                {(importState.summary.skippedBookmarks > 0 || importState.summary.skippedClips > 0) &&
+                  ` Skipped ${importState.summary.skippedBookmarks} bookmarks (duplicates/invalid) and ${importState.summary.skippedClips} clips (duplicates or clipboard full).`}
+              </span>
+            </div>
           )}
           <div>
             <button className="btn primary" type="submit" disabled={importPending}>
