@@ -2,12 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
-import { del } from "@vercel/blob";
 import { generateKeyBetween, generateNKeysBetween } from "fractional-indexing";
 import { z } from "zod";
 import { db } from "@/db";
 import { bookmarks, clips, folders } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
+import { deleteBlobs } from "@/lib/blob";
 import { isBlobUrl, normalizeUrl } from "@/lib/utils";
 import { deleteOrphanTags, setBookmarkTags } from "@/lib/tags";
 
@@ -209,7 +209,7 @@ export async function deleteFolder(id: string, mode: "keep" | "delete"): Promise
     await deleteOrphanTags(tx);
   });
 
-  if (blobsToDelete.length) await del(blobsToDelete).catch((e) => console.error("Blob cleanup failed", e));
+  await deleteBlobs(blobsToDelete);
   revalidatePath("/");
   return { ok: true };
 }

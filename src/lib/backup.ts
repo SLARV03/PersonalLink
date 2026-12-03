@@ -2,9 +2,9 @@ import "server-only";
 import { desc, sql } from "drizzle-orm";
 import { z } from "zod";
 import { generateNKeysBetween } from "fractional-indexing";
-import { del } from "@vercel/blob";
 import { db } from "@/db";
 import { bookmarks, clips, folders } from "@/db/schema";
+import { deleteBlobs } from "@/lib/blob";
 import { CLIP_LIMIT, MAX_TEXT_CLIP_BYTES, isBlobUrl, normalizeUrl } from "@/lib/utils";
 import { deleteOrphanTags, setBookmarkTags, setClipTags } from "@/lib/tags";
 
@@ -244,6 +244,6 @@ export async function importBackup(raw: unknown, mode: "merge" | "replace"): Pro
     }
   });
 
-  if (blobsToDelete.length) await del(blobsToDelete).catch((e) => console.error("Blob cleanup failed", e));
+  await deleteBlobs(blobsToDelete);
   return summary;
 }

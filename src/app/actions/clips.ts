@@ -2,11 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { eq, sql } from "drizzle-orm";
-import { del } from "@vercel/blob";
 import { z } from "zod";
 import { db } from "@/db";
 import { clips } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
+import { deleteBlobs } from "@/lib/blob";
 import { deleteOrphanTags, setClipTags } from "@/lib/tags";
 import { CLIP_LIMIT, MAX_TEXT_CLIP_BYTES, detectClipType, isBlobUrl } from "@/lib/utils";
 
@@ -80,7 +80,7 @@ export async function addImageClip(input: z.infer<typeof imageSchema>): Promise<
     data.tags ?? [],
   );
   if (!inserted) {
-    await del([data.blobUrl, ...(data.thumbUrl ? [data.thumbUrl] : [])]).catch(() => {});
+    await deleteBlobs([data.blobUrl, data.thumbUrl]);
     return { ok: false, error: FULL_MESSAGE };
   }
   revalidatePath("/");
@@ -125,8 +125,7 @@ export async function deleteClip(id: string): Promise<Result> {
     await deleteOrphanTags(tx);
   });
   if (deletedRow) {
-    const urls = [deletedRow.blobUrl, deletedRow.thumbUrl].filter((u): u is string => !!u && isBlobUrl(u));
-    if (urls.length) await del(urls).catch((e) => console.error("Blob delete failed", e));
+    await deleteBlobs([deletedRow.blobUrl, deletedRow.thumbUrl]);
   }
   revalidatePath("/");
   return { ok: true };
