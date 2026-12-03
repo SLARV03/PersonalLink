@@ -6,6 +6,8 @@ import { clips } from "@/db/schema";
 import { getSession } from "@/lib/auth";
 import { CLIP_LIMIT } from "@/lib/utils";
 
+export const dynamic = "force-dynamic";
+
 export async function POST(request: Request) {
   let body: HandleUploadBody;
   try {
@@ -15,10 +17,17 @@ export async function POST(request: Request) {
   }
 
   // Token requests come from the browser and must be signed in.
-  // "upload-completed" callbacks come from Vercel and are verified by handleUpload itself.
   if (body.type === "blob.generate-client-token") {
     const session = await getSession();
-    if (!session) return NextResponse.json({ error: "Not signed in." }, { status: 401 });
+    if (!session) return NextResponse.json({ error: "Not signed in. Please refresh and log in again." }, { status: 401 });
+
+    if (!process.env.BLOB_READ_WRITE_TOKEN) {
+      console.error("[blob/upload] BLOB_READ_WRITE_TOKEN is not set");
+      return NextResponse.json(
+        { error: "Image storage isn't set up yet: connect a Public Vercel Blob store (BLOB_READ_WRITE_TOKEN) and redeploy." },
+        { status: 503 },
+      );
+    }
 
     const [{ count }] = await db.select({ count: sql<number>`count(*)::int` }).from(clips);
     if (count >= CLIP_LIMIT) {
@@ -40,12 +49,10 @@ export async function POST(request: Request) {
           addRandomSuffix: true,
         };
       },
-      onUploadCompleted: async () => {
-        // The clip row is created by the addImageClip server action once both uploads finish.
-      },
     });
     return NextResponse.json(json);
   } catch (error) {
-    return NextResponse.json({ error: (error as Error).message }, { status: 400 });
+    console.error("[blob/upload] handleUpload failed:", error);
+    return NextResponse.json({ error: (error as Error).message || "Could not prepare upload." }, { status: 400 });
   }
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { upload } from "@vercel/blob/client";
+import { put } from "@vercel/blob/client";
 import { addImageClip } from "@/app/actions/clips";
 
 const THUMB_MAX = 480;
@@ -23,6 +23,23 @@ async function makeThumbnail(file: File): Promise<Blob | null> {
   return new Promise((resolve) => canvas.toBlob((b) => resolve(b), "image/webp", 0.75));
 }
 
+async function fetchClientToken(pathname: string, multipart: boolean): Promise<string> {
+  const res = await fetch("/api/blob/upload", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      type: "blob.generate-client-token",
+      payload: { pathname, clientPayload: null, multipart },
+    }),
+  });
+  const data = (await res.json().catch(() => null)) as { clientToken?: string; error?: string } | null;
+  if (!res.ok || !data?.clientToken) {
+    throw new Error(data?.error || `Could not start upload (HTTP ${res.status}).`);
+  }
+  return data.clientToken;
+}
+
 /** Uploads an image (original + small preview) straight to Vercel Blob, then records the clip. */
 export async function uploadImageClip(
   file: File,
@@ -32,21 +49,28 @@ export async function uploadImageClip(
   try {
     const name = safeName(file.name);
     const thumb = await makeThumbnail(file).catch(() => null);
+    const multipart = file.size > MULTIPART_ABOVE;
 
-    const original = await upload(`clips/${name}`, file, {
+    const origPath = `clips/${name}`;
+    const origToken = await fetchClientToken(origPath, multipart);
+    const original = await put(origPath, file, {
       access: "public",
-      handleUploadUrl: "/api/blob/upload",
+      token: origToken,
       contentType: file.type,
-      multipart: file.size > MULTIPART_ABOVE,
+      multipart,
     });
 
     let thumbResult: { url: string; pathname: string } | null = null;
     if (thumb) {
-      thumbResult = await upload(`clips/thumbs/${name.replace(/\.[^.]+$/, "")}.webp`, thumb, {
-        access: "public",
-        handleUploadUrl: "/api/blob/upload",
-        contentType: "image/webp",
-      }).catch(() => null);
+      const thumbPath = `clips/thumbs/${name.replace(/\.[^.]+$/, "")}.webp`;
+      thumbResult = await (async () => {
+        const thumbToken = await fetchClientToken(thumbPath, false);
+        return put(thumbPath, thumb, {
+          access: "public",
+          token: thumbToken,
+          contentType: "image/webp",
+        });
+      })().catch(() => null);
     }
 
     return await addImageClip({
